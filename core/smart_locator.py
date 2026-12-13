@@ -94,4 +94,33 @@ class SmartLocator:
         return self._resolve(root, element, state)
         
 
-    # def exists(self, root: Page | Locator, element: Element) -> bool: ...
+    def exists(self, root: Page | Locator, element: Element) -> bool:
+        """Return True if any locator of `element` matches a VISIBLE element right now.
+
+            Instant check (is_visible), no waiting: call it after the page's main
+            content is awaited (e.g. after find_all on result cards).
+            Absence is normal here: no exception, no ERROR — only DEBUG.
+            A broken selector is still logged as ERROR; a fallback hit as WARNING.
+        """ 
+        total = len(element.locators)
+        for attempt, loc in enumerate(element.locators, start=1):
+            try:
+                visible = root.locator(loc).first.is_visible()
+            except PlaywrightError as e:
+                reason = str(e).splitlines()[0]   # take only one line to log
+                self.logger.error(
+                    f"[{element.name}] broken selector #{attempt}/{total}: {loc} — {reason}"
+                )
+                continue
+            if visible:
+                if attempt == 1 :
+                    self.logger.debug(f"[{element.name}] OK via #1/{total}: {loc}")
+                else:
+                    self.logger.warning(f"[{element.name}] OK via fallback #{attempt}/{total}: {loc} (primary locator is broken — update it)")
+                return True
+            else:
+                self.logger.debug(f"[{element.name}] not visible via #{attempt}/{total}: {loc}")
+
+        self.logger.debug(f"[{element.name}] not visible by any of {total} locator(s)")
+        
+        return False
