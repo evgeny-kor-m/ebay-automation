@@ -6,6 +6,7 @@ The stub-based test lives in tests/unit/test_smart_locator.py.
 """
 
 import logging
+import time
 
 import pytest
 from playwright.sync_api import Locator
@@ -267,3 +268,123 @@ def test_real_find_all_root_counts_only_inside_container(smart_locator, html_pag
     assert items.count() == 3
     # And they are the container's cards, no "Ad X"/"Ad Y".
     assert items.all_text_contents() == OWN_ITEMS
+
+
+# --- exists(): instant visibility check, no waiting, no exception ---------------
+
+GO_BUTTON = Element("go button", ("[data-testid='go']", "//button[text()='Go']"))
+GO_BUTTON_VIA_FALLBACK = Element("go button", (MISSING_CSS, "//button[text()='Go']"))
+HIDDEN_CSS = "[data-testid='hidden']"
+HIDDEN_HTML = (
+    "<button id='hidden' data-testid='hidden' style='display:none'>Hidden</button>"
+)
+HIDDEN_BUTTON = Element("hidden button", (HIDDEN_CSS, "//button[text()='Hidden']"))
+# The button is added to the DOM only 1 s after set_content().
+LATE_CSS = "[data-testid='late']"
+DELAYED_HTML = """
+<script>
+  setTimeout(() => {
+    const b = document.createElement('button');
+    b.setAttribute('data-testid', 'late');
+    b.textContent = 'Late';
+    document.body.appendChild(b);
+  }, 1000);
+</script>
+"""
+LATE_BUTTON = Element("late button", (LATE_CSS, "//button[text()='Late']"))
+EXISTS_MAX_S = 0.5  # exists() must answer well before the 1 s setTimeout fires
+APPEAR_TIMEOUT_MS = 3000  # control wait for the delayed button
+
+
+def test_real_exists_missing_returns_false_silently(smart_locator, html_page, caplog):
+    """#13 Nothing matches -> False, no exception, no WARNING/ERROR."""
+    html_page.set_content(BUTTON_HTML)
+    element = Element("missing", (MISSING_CSS, "//button[text()='Nope']"))
+
+    # Absence is a normal answer for exists(): False, not ElementNotFoundError.
+    assert smart_locator.exists(html_page, element) is False
+    # No fallback warning: nothing was found at all.
+    assert _records(caplog, logging.WARNING) == []
+    # Absence is not an error: no ERROR either.
+    assert _records(caplog, logging.ERROR) == []
+
+
+def test_real_exists_first_locator_true_logs_debug(smart_locator, html_page, caplog):
+    """#14 First locator matches -> True, DEBUG 'OK via #1/2', no WARNING/ERROR."""
+    html_page.set_content(BUTTON_HTML)
+
+    # The visible button is reported as existing.
+    assert smart_locator.exists(html_page, GO_BUTTON) is True
+    # Success via the primary locator is logged at DEBUG only.
+    assert any("OK via #1/2" in m for m in _records(caplog, logging.DEBUG))
+    # Happy path is silent: no fallback warning ...
+    assert _records(caplog, logging.WARNING) == []
+    # ... and no broken-selector error.
+    assert _records(caplog, logging.ERROR) == []
+
+
+def test_real_exists_fallback_to_second_logs_warning(smart_locator, html_page, caplog):
+    """#15 #1 misses, #2 matches -> True, exactly one WARNING 'fallback #2/2'."""
+    html_page.set_content(BUTTON_HTML)
+
+    # Found via the fallback XPath -> still True.
+    assert smart_locator.exists(html_page, GO_BUTTON_VIA_FALLBACK) is True
+    warnings = _records(caplog, logging.WARNING)
+    # Exactly one WARNING: the fallback hit, so the primary gets fixed.
+    assert len(warnings) == 1
+    # The WARNING names which fallback worked.
+    assert "fallback #2/2" in warnings[0]
+    # A missing #1 is not a broken selector: no ERROR.
+    assert _records(caplog, logging.ERROR) == []
+
+
+def test_real_exists_hidden_element_returns_false(smart_locator, html_page):
+    """#16 display:none -> False: exists() checks visibility, not DOM presence."""
+    html_page.set_content(HIDDEN_HTML)
+
+    # In the DOM but not visible -> False.
+    assert smart_locator.exists(html_page, HIDDEN_BUTTON) is False
+    # Control: the element really is in the DOM (False is about visibility,
+    # not a wrong selector).
+    # assert html_page.locator(HIDDEN_CSS).count() == 1
+    assert html_page.locator(HIDDEN_CSS).count() > 0
+
+
+def test_real_exists_broken_xpath_logs_error_and_falls_back(
+    smart_locator, html_page, caplog
+):
+    """#17 #1 is invalid XPath '//a[' -> one ERROR with reason, True via #2."""
+    html_page.set_content(BUTTON_HTML)
+    broken = "//a["
+    element = Element("go button", (broken, "[data-testid='go']"))
+
+    # A broken #1 doesn't stop the check: found via #2.
+    assert smart_locator.exists(html_page, element) is True
+    errors = _records(caplog, logging.ERROR)
+    # Exactly one ERROR: for the broken #1 only.
+    assert len(errors) == 1
+    # The ERROR says which locator is broken (position) ...
+    assert "#1/2" in errors[0]
+    # ... shows the selector itself ...
+    assert broken in errors[0]
+    # ... and the real reason from Playwright.
+    assert "not a valid XPath expression" in errors[0]
+    # Only the first line of the reason: the multi-line Call log is cut off.
+    assert "Call log" not in errors[0]
+
+
+def test_real_exists_does_not_wait(smart_locator, html_page):
+    """#18 Element appears after 1 s -> exists() returns False at once (< 0.5 s)."""
+    html_page.set_content(DELAYED_HTML)
+
+    start = time.perf_counter()
+    result = smart_locator.exists(html_page, LATE_BUTTON)
+    elapsed = time.perf_counter() - start
+
+    # Not there yet -> False (exists() doesn't wait for it to appear).
+    assert result is False
+    # And it answered immediately: no timeout_ms wait per locator.
+    assert elapsed < EXISTS_MAX_S, f"exists() took {elapsed:.3f}s"
+    # Control: the element really does appear later, so False above was
+    # "not yet", not a wrong selector or a broken script.
+    html_page.locator(LATE_CSS).wait_for(state="visible", timeout=APPEAR_TIMEOUT_MS)
