@@ -346,8 +346,7 @@ def test_real_exists_hidden_element_returns_false(smart_locator, html_page):
     assert smart_locator.exists(html_page, HIDDEN_BUTTON) is False
     # Control: the element really is in the DOM (False is about visibility,
     # not a wrong selector).
-    # assert html_page.locator(HIDDEN_CSS).count() == 1
-    assert html_page.locator(HIDDEN_CSS).count() > 0
+    assert html_page.locator(HIDDEN_CSS).count() == 1
 
 
 def test_real_exists_broken_xpath_logs_error_and_falls_back(

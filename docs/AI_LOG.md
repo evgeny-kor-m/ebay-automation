@@ -18,3 +18,11 @@ Conclusion: Always verify findings with facts; the agent may exaggerate the pote
 
 ### 2026-11-18 — SmartLocator real-browser tests
 Fixed a test bug where Playwright treated .//span as CSS instead of XPath (only // and .. are recognized as XPath, and // inside a Locator is already relative). Added test 6b specifically for fallback XPath. Verified and added rule to CLAUDE.md
+
+## 2026-11-24 — find_all integration tests
+The agent separated its own changes from my uncommitted ones in the report (git diff --stat showed 5 files; only 1 was its). Otherwise I would have thought
+it had touched `core/` and `DECISIONS.md`.
+
+## 2026-11-24 — find_all integration tests: `-p no:logging`
+The agent ran unit tests with `-p no:logging` to get a clean output. That flag disables the plugin providing the `caplog` fixture → `fixture 'caplog' not found`, 1 error.
+Caught before approval by reading the command. → Rule added to CLAUDE.md (Commands).
