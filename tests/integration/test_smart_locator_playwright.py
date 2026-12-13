@@ -217,7 +217,9 @@ def test_real_find_all_returns_all_matches(smart_locator, html_page, caplog):
     assert _records(caplog, logging.WARNING) == []
 
 
-def test_real_find_all_fallback_to_second_logs_warning(smart_locator, html_page, caplog):
+def test_real_find_all_fallback_to_second_logs_warning(
+    smart_locator, html_page, caplog
+):
     """#10 #1 misses, #2 matches -> count() == 3, one WARNING 'fallback #2/2'."""
     html_page.set_content(LIST_HTML)
 

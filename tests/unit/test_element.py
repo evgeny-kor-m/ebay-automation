@@ -26,9 +26,12 @@ def test_valid_element_accepts_more_than_two_locators():
 
 # --- validation errors ---------------------------------------------------
 
-@pytest.mark.parametrize("name",     # parameter
-                         ["", "   "],  # value
-                         ids=["empty name", "whit spaces"]) # signature
+
+@pytest.mark.parametrize(
+    "name",  # parameter
+    ["", "   "],  # value
+    ids=["empty name", "whit spaces"],
+)  # signature
 def test_empty_name_rejected(name):
     with pytest.raises(ValueError, match="name is required"):
         Element(name, VALID_LOCATORS)

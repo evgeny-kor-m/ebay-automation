@@ -65,9 +65,9 @@ class FakeRoot:
     def __init__(self, errors: dict[str, Exception | None]) -> None:
         # One log for all locators, so the test can assert order and count of attempts.
         self.calls: list[tuple[str, str, int]] = []
-        self._locators = {}                       
-        for sel, err in errors.items():           
-            self._locators[sel] = FakeLocator(sel, self.calls, err)  
+        self._locators = {}
+        for sel, err in errors.items():
+            self._locators[sel] = FakeLocator(sel, self.calls, err)
 
     def locator(self, selector: str) -> FakeLocator:
         # An unknown selector raises KeyError: the test fails loudly, not silently.
@@ -119,4 +119,3 @@ def test_broken_first_selector_falls_back_to_second_and_logs_error(
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     # any(...) — “at least one message meets both conditions”
     assert any("fallback #2/2" in w and WORKING in w for w in warnings)
-    
