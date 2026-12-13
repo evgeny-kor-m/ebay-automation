@@ -35,3 +35,7 @@ Extract UI elements into immutable `@dataclasses` with validation in `__post_ini
 Unit tests only for code with logic where a bug is costly to find via e2e:
 Element, exceptions, SmartLocator, retry, parse_price.
 Pages and flows are covered by e2e. Coverage is a tool, not a target.
+
+### D12. exists() is instant
+Instant is_visible check with no wait — saves time when an element is legitimately absent (e.g., Next on the last page). Call only after awaiting main content (find_all on cards). Log absence as DEBUG, not ERROR.
+
