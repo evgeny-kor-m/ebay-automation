@@ -55,5 +55,6 @@ Layer structure and dependency flow (circular imports are prohibited):
 - Do not `commit` or `push` — a human does that.
 
 ## Process
-Before making changes, list the affected files and wait for confirmation.
-Each step = a small diff. After changes, run the relevant tests.
+- Before making changes, list the affected files and wait for confirmation.
+- Each step = a small diff. After changes, run the relevant tests.
+- After finishing a task, update `docs/STATUS.md` (Done / Now / Next / Open), max 15 lines.

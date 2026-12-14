@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-def retry(              # settings
+def retry(              # 1. settings
     attempts: int = 3,  # total tries incl. the first call
     base_delay: float = 1.0,  # s, pause before the 1st retry
     factor: float = 2.0,  # pause multiplier per retry

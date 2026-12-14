@@ -4,9 +4,9 @@
 A naming conflict between `pytest-playwright` and my custom `page` fixture caused `--browser` to be ignored. I removed the plugin and implemented a `DriverFactory` with YAML-based run profiles (`config/profiles/*.yaml`), each defining the browser, channel, and remote address. Adding a browser now requires only a new profile file.
 
 ### D2. Currency: 
-forced to USD (ebay.com + US shipping region). Fix the currency for comparison against the budget (using a single currency).
+Currency: ILS (eBay's default from Israeli IPs; all data/ budgets are in ILS). Non-ILS prices raise CurrencyMismatchError.
 
-### D3. We’re excluding the "$20 to $40" price range.
+### D3. We’re excluding the "ILS 20.00 to ILS 40.00" price range.
 The range does not have a definitive price, skip the card and write this in the log.
 
 ### D4. Subtotal => Total

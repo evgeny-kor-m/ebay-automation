@@ -39,9 +39,9 @@ class BotChallengeDetected(FrameworkError):
 
 
 class CurrencyMismatchError(FrameworkError):
-    """Price is not in the expected currency (decision D2: USD only)."""
+    """Price is not in the expected currency (decision D2)."""
 
-    def __init__(self, price_text: str, expected: str = "USD") -> None:
+    def __init__(self, price_text: str, expected: str) -> None:
         self.price_text = price_text
         self.expected = expected
         super().__init__(f"Expected price in {expected}, got {price_text!r}")
