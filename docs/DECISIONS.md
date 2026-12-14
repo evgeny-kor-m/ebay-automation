@@ -39,3 +39,19 @@ Pages and flows are covered by e2e. Coverage is a tool, not a target.
 ### D12. exists() is instant
 Instant is_visible check with no wait — saves time when an element is legitimately absent (e.g., Next on the last page). Call only after awaiting main content (find_all on cards). Log absence as DEBUG, not ERROR.
 
+### D13. Retry: what and how
+- Retries only environment errors listed explicitly in `on` (default: Playwright TimeoutError).
+  Never ElementNotFoundError (all locators already tried — fallback's job, D8),
+  AssertionError, BotChallengeDetected (retrying makes the block worse) or code bugs.
+- Exponential backoff `base × factor^(n−1)`, capped by `max_delay`, plus random jitter,
+  so parallel workers (`-n 4`) don't retry in the same instant (thundering herd).
+- Each failed attempt → WARNING; last one → ERROR and the original exception is re-raised.
+- Settings in appsettings.json (`Retry`); `sleep` is injectable so unit tests run instantly
+  and check exact delays.
+
+### D14. Retry rules for actions
+- Only idempotent actions are retried (`goto`, open item page). "Add to cart" is not retried
+  by a bare click: a repeat may add the item twice — re-open the item page or check
+  the cart first (Phase 3).
+- A retried action first waits for the page to load, then locates elements, so a slow
+  page surfaces as a (retryable) timeout, not as ElementNotFoundError.
