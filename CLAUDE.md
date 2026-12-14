@@ -9,8 +9,8 @@ Before referring to a file or function, verify it exists and is implemented.
 `--profile` is not implemented yet: the browser is still taken from `config/appsettings.json`.
 
 ## Decisions
-Architectural decisions are in `docs/DECISIONS.md` (D1–D7). Follow them; do not re-decide.
-Key ones: own DriverFactory + YAML profiles (no pytest-playwright), USD only,
+Architectural decisions are in `docs/DECISIONS.md`. Follow them; do not re-decide.
+Key ones: own DriverFactory + YAML profiles (no pytest-playwright), ILS only,
 price ranges are skipped, cart check uses subtotal, Guest auth by default,
 reports via `make report`.
 

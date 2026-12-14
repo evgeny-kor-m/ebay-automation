@@ -1,8 +1,8 @@
 Status as of 2026-12-14:
-Completed: Element, exceptions, SmartLocator (find_element/find_all/exists), retry.
-33 unit tests, 17 integration tests (+2 integration tests for retry — the agent followed the plan; needs verification).
-CurrencyMismatchError: removed the default 'expected' value (option B) — needs to be committed.
-Current task: writing `utils/price.py` (`parse_price`, ILS) based on the skeleton — will submit for review.
-Next steps: `parse_price` tests (via agent) → 1.2.4 `BasePage` implementation using `Element`/`SmartLocator`
-(masking secrets in `fill` methods) → Phase 2 (profiles, fixtures, `run_id`, artifacts).
-Pending: Rewrite DECISIONS D2 for ILS; D8 (checkboxes); Makefile (`.PHONY lint`).
+Done: Element, exceptions, SmartLocator (find_element/find_all/exists), retry.
+Tests: 33 unit, 19 integration (incl. 2 for retry) — all green.
+Done today: CurrencyMismatchError without default `expected`; D2/D3 rewritten for ILS.
+Now: writing utils/price.py (parse_price, ILS) — CURRENCY constant only so far.
+Next: parse_price tests (agent) → 1.2.4 BasePage on Element/SmartLocator
+(mask secrets in fill) → Phase 2 (profiles, fixtures, run_id, artifacts).
+Open: D8 (checkboxes); Makefile (.PHONY lint).
