@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from core.exceptions import CurrencyMismatchError
 
 CURRENCY = "ILS"
