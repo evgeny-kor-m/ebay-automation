@@ -49,7 +49,8 @@ Layer structure and dependency flow (circular imports are prohibited):
 
 ## What to avoid
 - Do not weaken or remove assertions to make a test pass. If a test fails, find the cause and report it.
-- Do not modify `core/` without an explicit request.
+- Do not modify code under test without an explicit request.
+- Do not modify `core/` or `utils/price.py` without an explicit request (human-written code).
 - Do not add dependencies without prior approval.
 - Do not touch files outside the scope of the task.
 - Do not `commit` or `push` — a human does that.
