@@ -1,76 +1,50 @@
 import logging
+
 import allure
-from playwright.sync_api import Page, Locator
-from typing import Optional
+from playwright.sync_api import Page
+
+from core.element import Element
+from core.smart_locator import SmartLocator
+from utils.config_reader import ConfigReader
 
 
 class BasePage:
-    def __init__(self, page: Page, logger: logging.Logger):
+    """Base for all page objects: atomic actions on Elements via SmartLocator."""
 
+    def __init__(self, page: Page, logger: logging.Logger, timeout_ms: int | None = None):
         self.page = page
         self.logger = logger
+        # Per-locator wait budget; config value unless the caller overrides it
+        if timeout_ms is None:
+            timeout_ms = int(ConfigReader.get_value("Timeouts.PerLocatorTimeout", 4000))
+        self.finder = SmartLocator(timeout_ms, logger)
 
-    @allure.step("navigate")
+    @allure.step("Navigate to: {url}")
     def navigate(self, url: str):
+        """Open url and wait for the page load."""
         self.logger.info(f"Navigating to: {url}")
         self.page.goto(url)
         self.logger.debug(f"Page loaded: {self.page.url}")
 
-    @allure.step("click_element")
-    def click_element(self, selector: str, description: str = None):
-        desc = description or selector
-        self.logger.info(f"Clicking: {desc}")
+    @allure.step("Click: {element.name}")
+    def click(self, element: Element):
+        """Find element (with fallback) and click it."""
+        self.logger.info(f"Clicking: {element.name}")
+        self.finder.find_element(self.page, element).click()
+        self.logger.debug(f"Clicked: {element.name}")
 
-        try:
-            self.page.click(selector)
-            self.logger.debug(f"Clicked successfully: {desc}")
-        except Exception as e:
-            self.logger.error(f"Failed to click: {desc}")
-            self.logger.error(f"Error: {str(e)}")
-            raise
+    # No @allure.step decorator here: it would put `text` (maybe a password) into the report
+    def set_text(self, element: Element, text: str, secret: bool = False):
+        """Fill element with text; secret=True masks the value in log and report."""
+        shown = "***" if secret else repr(text)
+        with allure.step(f"Fill '{element.name}' with {shown}"):
+            self.logger.info(f"Fill '{element.name}' with {shown}")
+            self.finder.find_element(self.page, element).fill(text)
 
-    @allure.step("fill_input")
-    def fill_input(self, selector: str, text: str, description: str = None):
-        desc = description or selector
-        self.logger.info(f"Filling '{desc}' with: {text}")
-
-        try:
-            self.page.fill(selector, text)
-            self.logger.debug(f"Filled successfully: {desc}")
-        except Exception as e:
-            self.logger.error(f"Failed to fill: {desc}")
-            raise
-
-    @allure.step("get_text")
-    def get_text(self, selector: str, description: str = None) -> str:
-        desc = description or selector
-        self.logger.debug(f"Reading text from: {desc}")
-
-        try:
-            text = self.page.locator(selector).text_content()
-            self.logger.debug(f"Text retrieved: '{text}'")
-            return text
-        except Exception as e:
-            self.logger.error(f"Failed to get text from: {desc}")
-            raise
-
-    @allure.step("wait_for_element")
-    def wait_for_element(
-        self, selector: str, timeout: int = 30000, description: str = None
-    ):
-        desc = description or selector
-        self.logger.debug(f"Waiting for element: {desc} (timeout: {timeout}ms)")
-
-        try:
-            self.page.wait_for_selector(selector, timeout=timeout)
-            self.logger.debug(f"Element appeared: {desc}")
-        except Exception as e:
-            self.logger.error(f"Element did not appear: {desc}")
-            raise
-
-    def take_screenshot(self, name: str):
-        self.logger.info(f"Taking screenshot: {name}")
-        screenshot_path = f"screenshots/{name}.png"
-        self.page.screenshot(path=screenshot_path)
-        self.logger.debug(f"Screenshot saved: {screenshot_path}")
-        return screenshot_path
+    @allure.step("Get text: {element.name}")
+    def get_text(self, element: Element) -> str:
+        """Return the visible text of element."""
+        self.logger.debug(f"Reading text from: {element.name}")
+        text = self.finder.find_element(self.page, element).inner_text()
+        self.logger.debug(f"Text retrieved: '{text}'")
+        return text
