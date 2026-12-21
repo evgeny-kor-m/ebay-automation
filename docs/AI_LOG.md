@@ -29,3 +29,6 @@ Caught before approval by reading the command. → Rule added to CLAUDE.md (Comm
 
 ### 2026-12-14 — unit tests for retry
 Agent found a core edge case, fixed its test (core/ untouched), and reported it. Patched core/retry.py (getattr(func, "__qualname__", repr(func))) + test; verified identity (is), silent non-retried logs, and mutation check (2 failures).
+
+### 2026-12-21 — BasePage tests
+Agent's tests (5/9 failed) caught a core bug: allure-python stringifies args before @allure.step("...{element.name}"), breaking steps before click()/get_text(). Agent didn't touch core/ or weaken asserts; I fixed it with with allure.step(f"..."). Lesson: @allure.step templates get strings, not objects — only a real run exposed it.
