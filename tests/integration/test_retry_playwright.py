@@ -12,11 +12,8 @@ import pytest
 from core.element import Element
 from core.exceptions import ElementNotFoundError
 from core.retry import retry
-from core.smart_locator import SmartLocator
 
 RETRY_LOGGER = "test.retry"
-SMART_LOCATOR_LOGGER = "test.smart_locator"
-SMART_LOCATOR_TIMEOUT_MS = 500
 
 # The button is added to the DOM only 600 ms after set_content().
 LATE_CSS = "[data-testid='late']"
@@ -44,26 +41,7 @@ def retry_logger(caplog) -> logging.Logger:
     return logging.getLogger(RETRY_LOGGER)
 
 
-@pytest.fixture
-def smart_locator(caplog) -> SmartLocator:
-    # Separate logger, so SmartLocator's own INFO/ERROR don't mix with retry's.
-    caplog.set_level(logging.DEBUG, logger=SMART_LOCATOR_LOGGER)
-    return SmartLocator(
-        timeout_ms=SMART_LOCATOR_TIMEOUT_MS,
-        logger=logging.getLogger(SMART_LOCATOR_LOGGER),
-    )
-
-
-def _retry_records(caplog, level: int) -> list[str]:
-    # Only records from retry's logger, not from SmartLocator.
-    return [
-        r.getMessage()
-        for r in caplog.records
-        if r.name == RETRY_LOGGER and r.levelno == level
-    ]
-
-
-def test_real_playwright_timeout_is_retried(html_page, retry_logger, caplog):
+def test_real_playwright_timeout_is_retried(html_page, retry_logger, log_messages):
     """#1 Real Playwright TimeoutError is retried until the late element appears."""
     html_page.set_content(DELAYED_HTML)
     # One entry per call of the decorated function.
@@ -83,17 +61,17 @@ def test_real_playwright_timeout_is_retried(html_page, retry_logger, caplog):
     assert read_late_button() == "Late"
     # The first attempt (300 ms < 600 ms) failed, so there was at least one retry.
     assert len(calls) > 1
-    warnings = _retry_records(caplog, logging.WARNING)
+    warnings = log_messages(logging.WARNING, logger_name=RETRY_LOGGER)
     # retry logged the failed first attempt ...
     assert any("attempt 1/5 failed" in w for w in warnings), warnings
     # ... and the reason is the real Playwright timeout.
     assert any("TimeoutError" in w for w in warnings), warnings
     # It recovered in the end: no final ERROR.
-    assert _retry_records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR, logger_name=RETRY_LOGGER) == []
 
 
 def test_real_element_not_found_is_not_retried(
-    html_page, smart_locator, retry_logger, caplog
+    html_page, smart_locator, retry_logger, log_messages
 ):
     """#2 ElementNotFoundError from real SmartLocator -> no retry, one call."""
     html_page.set_content(BUTTON_HTML)
@@ -118,6 +96,6 @@ def test_real_element_not_found_is_not_retried(
     # No pauses: retry never planned a second attempt.
     assert delays == []
     # retry stayed silent: no WARNING ...
-    assert _retry_records(caplog, logging.WARNING) == []
+    assert log_messages(logging.WARNING, logger_name=RETRY_LOGGER) == []
     # ... and no ERROR (SmartLocator's own ERROR is in its own logger).
-    assert _retry_records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR, logger_name=RETRY_LOGGER) == []

@@ -47,14 +47,10 @@ def base_page(html_page, logger) -> BasePage:
     return BasePage(html_page, logger, timeout_ms=FAST_TIMEOUT_MS)
 
 
-def _records(caplog, level: int) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == level]
-
-
 # --- click --------------------------------------------------------------------
 
 
-def test_click_first_locator(base_page, html_page, caplog):
+def test_click_first_locator(base_page, html_page, log_messages):
     """#1 click via the primary locator -> the real onclick handler runs."""
     html_page.set_content(BUTTON_HTML)
 
@@ -63,11 +59,11 @@ def test_click_first_locator(base_page, html_page, caplog):
     # The click really happened: onclick changed the title.
     assert html_page.title() == "clicked"
     # Found via #1 -> DEBUG only, no fallback warning.
-    assert any("OK via #1/2" in m for m in _records(caplog, logging.DEBUG))
-    assert _records(caplog, logging.WARNING) == []
+    assert any("OK via #1/2" in m for m in log_messages(logging.DEBUG))
+    assert log_messages(logging.WARNING) == []
 
 
-def test_click_fallback_to_second_locator(base_page, html_page, caplog):
+def test_click_fallback_to_second_locator(base_page, html_page, log_messages):
     """#2 #1 misses, #2 matches -> click goes through, one WARNING 'fallback #2/2'."""
     html_page.set_content(BUTTON_HTML)
 
@@ -75,7 +71,7 @@ def test_click_fallback_to_second_locator(base_page, html_page, caplog):
 
     # Clicked via the fallback XPath.
     assert html_page.title() == "clicked"
-    warnings = _records(caplog, logging.WARNING)
+    warnings = log_messages(logging.WARNING)
     # Exactly one WARNING, so the broken primary gets noticed and fixed.
     assert len(warnings) == 1
     assert "fallback #2/2" in warnings[0]
@@ -98,7 +94,7 @@ def test_click_missing_raises_element_not_found(base_page, html_page):
 # --- set_text -----------------------------------------------------------------
 
 
-def test_set_text_fills_field(base_page, html_page, caplog):
+def test_set_text_fills_field(base_page, html_page, log_messages):
     """#4 set_text puts the value into the field and logs it (not secret)."""
     html_page.set_content(INPUT_HTML)
 
@@ -107,10 +103,10 @@ def test_set_text_fills_field(base_page, html_page, caplog):
     # Control read straight from the DOM: the value is really in the input.
     assert html_page.locator(INPUT_CSS).input_value() == "john.doe"
     # A normal value is shown in the log (as repr).
-    assert any("'john.doe'" in m for m in _records(caplog, logging.INFO))
+    assert any("'john.doe'" in m for m in log_messages(logging.INFO))
 
 
-def test_set_text_secret_is_masked_in_log(base_page, html_page, caplog):
+def test_set_text_secret_is_masked_in_log(base_page, html_page, caplog, log_messages):
     """#5 secret=True -> field filled, log shows '***', the value never appears."""
     html_page.set_content(INPUT_HTML)
     secret = "S3cr3t-pa55"
@@ -120,7 +116,7 @@ def test_set_text_secret_is_masked_in_log(base_page, html_page, caplog):
     # Masking affects only the log, not the action: the real value is typed in.
     assert html_page.locator(INPUT_CSS).input_value() == secret
     # The log line shows the mask instead of the value.
-    assert any("***" in m for m in _records(caplog, logging.INFO))
+    assert any("***" in m for m in log_messages(logging.INFO))
     # The secret is in NO record of ANY logger/level (incl. SmartLocator's).
     assert all(secret not in r.getMessage() for r in caplog.records)
 

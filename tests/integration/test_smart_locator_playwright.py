@@ -13,27 +13,12 @@ from playwright.sync_api import Locator
 
 from core.element import Element
 from core.exceptions import ElementNotFoundError
-from core.smart_locator import SmartLocator
-
-TIMEOUT_MS = 500
-LOGGER_NAME = "test.smart_locator"
-
-
-@pytest.fixture
-def smart_locator(caplog) -> SmartLocator:
-    caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
-    return SmartLocator(timeout_ms=TIMEOUT_MS, logger=logging.getLogger(LOGGER_NAME))
-
-
-def _records(caplog, level: int) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == level]
-
 
 BUTTON_HTML = "<button id='go' data-testid='go'>Go</button>"
 MISSING_CSS = "[data-testid='missing']"
 
 
-def test_real_first_locator_found_logs_debug(smart_locator, html_page, caplog):
+def test_real_first_locator_found_logs_debug(smart_locator, html_page, log_messages):
     """#2 First locator matches -> returned, DEBUG 'OK via #1/2', no WARNING/ERROR."""
     html_page.set_content(BUTTON_HTML)
     element = Element("go button", ("[data-testid='go']", "//button[text()='Go']"))
@@ -43,14 +28,14 @@ def test_real_first_locator_found_logs_debug(smart_locator, html_page, caplog):
     # The right DOM element is returned (the real button, not just "something").
     assert found.get_attribute("id") == "go"
     # Success via the primary locator is logged at DEBUG only.
-    assert any("OK via #1/2" in m for m in _records(caplog, logging.DEBUG))
+    assert any("OK via #1/2" in m for m in log_messages(logging.DEBUG))
     # Happy path is silent: no fallback warning ...
-    assert _records(caplog, logging.WARNING) == []
+    assert log_messages(logging.WARNING) == []
     # ... and no broken-selector error.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
-def test_real_fallback_to_second_logs_warning(smart_locator, html_page, caplog):
+def test_real_fallback_to_second_logs_warning(smart_locator, html_page, log_messages):
     """#3 #1 misses, #2 matches -> INFO for #1, one WARNING 'fallback #2/2', no ERROR."""
     html_page.set_content(BUTTON_HTML)
     element = Element("go button", (MISSING_CSS, "//button[text()='Go']"))
@@ -60,17 +45,17 @@ def test_real_fallback_to_second_logs_warning(smart_locator, html_page, caplog):
     # Found via #2: the same button as in #2.
     assert found.get_attribute("id") == "go"
     # #1 simply didn't match (timeout) -> INFO, not ERROR: the selector is valid.
-    assert any("not found via #1/2" in m for m in _records(caplog, logging.INFO))
-    warnings = _records(caplog, logging.WARNING)
+    assert any("not found via #1/2" in m for m in log_messages(logging.INFO))
+    warnings = log_messages(logging.WARNING)
     # Exactly one WARNING: the fallback hit, so the primary gets fixed.
     assert len(warnings) == 1
     # The WARNING names which fallback worked.
     assert "fallback #2/2" in warnings[0]
     # A missing element is not a broken selector: no ERROR.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
-def test_real_broken_xpath_logs_error_and_falls_back(smart_locator, html_page, caplog):
+def test_real_broken_xpath_logs_error_and_falls_back(smart_locator, html_page, log_messages):
     """#4 #1 is invalid XPath '//button[' -> one ERROR with reason, found via #2."""
     html_page.set_content(BUTTON_HTML)
     broken = "//button["
@@ -80,7 +65,7 @@ def test_real_broken_xpath_logs_error_and_falls_back(smart_locator, html_page, c
 
     # A broken #1 doesn't stop the search: found via #2.
     assert found.get_attribute("id") == "go"
-    errors = _records(caplog, logging.ERROR)
+    errors = log_messages(logging.ERROR)
     # Exactly one ERROR: for the broken #1 only (no "all failed" error).
     assert len(errors) == 1
     # The ERROR says which locator is broken (position) ...
@@ -92,10 +77,10 @@ def test_real_broken_xpath_logs_error_and_falls_back(smart_locator, html_page, c
     # Only the first line of the reason: the multi-line Call log is cut off.
     assert "Call log" not in errors[0]
     # The fallback hit is still reported as a WARNING.
-    assert any("fallback #2/2" in w for w in _records(caplog, logging.WARNING))
+    assert any("fallback #2/2" in w for w in log_messages(logging.WARNING))
 
 
-def test_real_none_found_raises_element_not_found(smart_locator, html_page, caplog):
+def test_real_none_found_raises_element_not_found(smart_locator, html_page, log_messages):
     """#5 Nothing matches -> ElementNotFoundError with name and tried == locators."""
     html_page.set_content(BUTTON_HTML)
     element = Element("missing", (MISSING_CSS, "//button[text()='Nope']"))
@@ -109,7 +94,7 @@ def test_real_none_found_raises_element_not_found(smart_locator, html_page, capl
     # ... and lists every locator that was tried, in order.
     assert exc_info.value.tried == element.locators
     # A final ERROR summarises the failure with the number of locators.
-    assert any("all 2 locator(s) failed" in m for m in _records(caplog, logging.ERROR))
+    assert any("all 2 locator(s) failed" in m for m in log_messages(logging.ERROR))
 
 
 def test_real_hidden_element_depends_on_state(smart_locator, html_page):
@@ -199,7 +184,7 @@ RESULTS_LIST = Element("results list", ("#results", "//ul[@data-testid='results'
 OWN_ITEMS = ["Item A", "Item B", "Item C"]
 
 
-def test_real_find_all_returns_all_matches(smart_locator, html_page, caplog):
+def test_real_find_all_returns_all_matches(smart_locator, html_page, log_messages):
     """#9 Three cards -> find_all returns a Locator with count() == 3."""
     html_page.set_content(LIST_HTML)
 
@@ -212,13 +197,13 @@ def test_real_find_all_returns_all_matches(smart_locator, html_page, caplog):
     # And they are exactly the three cards, in DOM order.
     assert items.all_text_contents() == OWN_ITEMS
     # Found via the primary locator -> DEBUG only.
-    assert any("OK via #1/2" in m for m in _records(caplog, logging.DEBUG))
+    assert any("OK via #1/2" in m for m in log_messages(logging.DEBUG))
     # Happy path: no fallback warning.
-    assert _records(caplog, logging.WARNING) == []
+    assert log_messages(logging.WARNING) == []
 
 
 def test_real_find_all_fallback_to_second_logs_warning(
-    smart_locator, html_page, caplog
+    smart_locator, html_page, log_messages
 ):
     """#10 #1 misses, #2 matches -> count() == 3, one WARNING 'fallback #2/2'."""
     html_page.set_content(LIST_HTML)
@@ -228,18 +213,18 @@ def test_real_find_all_fallback_to_second_logs_warning(
     # The fallback XPath returns all three cards, not just the first.
     assert items.count() == 3
     # #1 simply didn't match -> INFO.
-    assert any("not found via #1/2" in m for m in _records(caplog, logging.INFO))
-    warnings = _records(caplog, logging.WARNING)
+    assert any("not found via #1/2" in m for m in log_messages(logging.INFO))
+    warnings = log_messages(logging.WARNING)
     # Exactly one WARNING for the fallback hit ...
     assert len(warnings) == 1
     # ... naming the fallback that worked.
     assert "fallback #2/2" in warnings[0]
     # A missing element is not a broken selector: no ERROR.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
 def test_real_find_all_none_found_raises_element_not_found(
-    smart_locator, html_page, caplog
+    smart_locator, html_page, log_messages
 ):
     """#11 Nothing matches -> ElementNotFoundError (not an empty Locator)."""
     html_page.set_content(LIST_HTML)
@@ -254,7 +239,7 @@ def test_real_find_all_none_found_raises_element_not_found(
     # ... and lists every locator that was tried, in order.
     assert exc_info.value.tried == element.locators
     # A final ERROR summarises the failure.
-    assert any("all 2 locator(s) failed" in m for m in _records(caplog, logging.ERROR))
+    assert any("all 2 locator(s) failed" in m for m in log_messages(logging.ERROR))
 
 
 def test_real_find_all_root_counts_only_inside_container(smart_locator, html_page):
@@ -298,7 +283,7 @@ EXISTS_MAX_S = 0.5  # exists() must answer well before the 1 s setTimeout fires
 APPEAR_TIMEOUT_MS = 3000  # control wait for the delayed button
 
 
-def test_real_exists_missing_returns_false_silently(smart_locator, html_page, caplog):
+def test_real_exists_missing_returns_false_silently(smart_locator, html_page, log_messages):
     """#13 Nothing matches -> False, no exception, no WARNING/ERROR."""
     html_page.set_content(BUTTON_HTML)
     element = Element("missing", (MISSING_CSS, "//button[text()='Nope']"))
@@ -306,38 +291,38 @@ def test_real_exists_missing_returns_false_silently(smart_locator, html_page, ca
     # Absence is a normal answer for exists(): False, not ElementNotFoundError.
     assert smart_locator.exists(html_page, element) is False
     # No fallback warning: nothing was found at all.
-    assert _records(caplog, logging.WARNING) == []
+    assert log_messages(logging.WARNING) == []
     # Absence is not an error: no ERROR either.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
-def test_real_exists_first_locator_true_logs_debug(smart_locator, html_page, caplog):
+def test_real_exists_first_locator_true_logs_debug(smart_locator, html_page, log_messages):
     """#14 First locator matches -> True, DEBUG 'OK via #1/2', no WARNING/ERROR."""
     html_page.set_content(BUTTON_HTML)
 
     # The visible button is reported as existing.
     assert smart_locator.exists(html_page, GO_BUTTON) is True
     # Success via the primary locator is logged at DEBUG only.
-    assert any("OK via #1/2" in m for m in _records(caplog, logging.DEBUG))
+    assert any("OK via #1/2" in m for m in log_messages(logging.DEBUG))
     # Happy path is silent: no fallback warning ...
-    assert _records(caplog, logging.WARNING) == []
+    assert log_messages(logging.WARNING) == []
     # ... and no broken-selector error.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
-def test_real_exists_fallback_to_second_logs_warning(smart_locator, html_page, caplog):
+def test_real_exists_fallback_to_second_logs_warning(smart_locator, html_page, log_messages):
     """#15 #1 misses, #2 matches -> True, exactly one WARNING 'fallback #2/2'."""
     html_page.set_content(BUTTON_HTML)
 
     # Found via the fallback XPath -> still True.
     assert smart_locator.exists(html_page, GO_BUTTON_VIA_FALLBACK) is True
-    warnings = _records(caplog, logging.WARNING)
+    warnings = log_messages(logging.WARNING)
     # Exactly one WARNING: the fallback hit, so the primary gets fixed.
     assert len(warnings) == 1
     # The WARNING names which fallback worked.
     assert "fallback #2/2" in warnings[0]
     # A missing #1 is not a broken selector: no ERROR.
-    assert _records(caplog, logging.ERROR) == []
+    assert log_messages(logging.ERROR) == []
 
 
 def test_real_exists_hidden_element_returns_false(smart_locator, html_page):
@@ -352,7 +337,7 @@ def test_real_exists_hidden_element_returns_false(smart_locator, html_page):
 
 
 def test_real_exists_broken_xpath_logs_error_and_falls_back(
-    smart_locator, html_page, caplog
+    smart_locator, html_page, log_messages
 ):
     """#17 #1 is invalid XPath '//a[' -> one ERROR with reason, True via #2."""
     html_page.set_content(BUTTON_HTML)
@@ -361,7 +346,7 @@ def test_real_exists_broken_xpath_logs_error_and_falls_back(
 
     # A broken #1 doesn't stop the check: found via #2.
     assert smart_locator.exists(html_page, element) is True
-    errors = _records(caplog, logging.ERROR)
+    errors = log_messages(logging.ERROR)
     # Exactly one ERROR: for the broken #1 only.
     assert len(errors) == 1
     # The ERROR says which locator is broken (position) ...
