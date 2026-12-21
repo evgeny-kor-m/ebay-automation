@@ -10,15 +10,14 @@ from utils.profile_loader import BrowserProfile, load_profile, resolve_profile_n
 
 run_logger = None
 
-PROFILE_KEY = pytest.StashKey[BrowserProfile]()
-# Where pytest_configure keeps the selected profile for the fixtures
 # Typed key for the run-wide store: the selected profile lives under it.
 # A key object (not a string) can't clash with other plugins' stash entries.
-"""
-pytest --profile firefox 
-    └ pytest_configure: name="firefox" → load_profile → stash[PROFILE_KEY] 
-        └ test asks for page → page asks for browser_profile → stash[PROFILE_KEY] → firefox
-"""
+#
+# pytest --profile firefox
+#   └ pytest_configure: name="firefox" → load_profile → stash[PROFILE_KEY]
+#       └ test asks for page → page asks for browser_profile → stash[PROFILE_KEY] → firefox
+PROFILE_KEY = pytest.StashKey[BrowserProfile]()
+
 
 def pytest_addoption(parser):
     """--profile <name>: browser profile from config/profiles/<name>.yaml."""
