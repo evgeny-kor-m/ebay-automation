@@ -26,12 +26,12 @@ class BasePage:
         self.page.goto(url)
         self.logger.debug(f"Page loaded: {self.page.url}")
 
-    @allure.step("Click: {element.name}")
     def click(self, element: Element):
         """Find element (with fallback) and click it."""
-        self.logger.info(f"Clicking: {element.name}")
-        self.finder.find_element(self.page, element).click()
-        self.logger.debug(f"Clicked: {element.name}")
+        with allure.step(f"Click: {element.name}"):
+            self.logger.info(f"Clicking: {element.name}")
+            self.finder.find_element(self.page, element).click()
+            self.logger.debug(f"Clicked: {element.name}")
 
     # No @allure.step decorator here: it would put `text` (maybe a password) into the report
     def set_text(self, element: Element, text: str, secret: bool = False):
@@ -41,10 +41,10 @@ class BasePage:
             self.logger.info(f"Fill '{element.name}' with {shown}")
             self.finder.find_element(self.page, element).fill(text)
 
-    @allure.step("Get text: {element.name}")
     def get_text(self, element: Element) -> str:
         """Return the visible text of element."""
-        self.logger.debug(f"Reading text from: {element.name}")
-        text = self.finder.find_element(self.page, element).inner_text()
-        self.logger.debug(f"Text retrieved: '{text}'")
-        return text
+        with allure.step(f"Get text: {element.name}"):
+            self.logger.debug(f"Reading text from: {element.name}")
+            text = self.finder.find_element(self.page, element).inner_text()
+            self.logger.debug(f"Text retrieved: '{text}'")
+            return text
