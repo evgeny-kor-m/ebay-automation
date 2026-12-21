@@ -5,6 +5,7 @@ utils/price.py parse_price (ILS, D2/D3) + unit tests (18 cases),
 + 9 integration tests (click/set_text/get_text/timeout).
 Fixed: BasePage click/get_text used @allure.step("{element.name}") — allure passes
 args as repr strings -> AttributeError; now `with allure.step(f"...")`.
+Refactor: integration smart_locator + log_messages fixtures moved to conftest.py.
 Tests: 51 unit, 28 integration — all green (2026-12-21).
 Now: —
 Next: Phase 2 (profiles, fixtures, run_id, artifacts).
