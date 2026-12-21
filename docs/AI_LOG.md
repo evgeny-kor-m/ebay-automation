@@ -32,3 +32,8 @@ Agent found a core edge case, fixed its test (core/ untouched), and reported it.
 
 ### 2026-12-21 — BasePage tests
 Agent's tests (5/9 failed) caught a core bug: allure-python stringifies args before @allure.step("...{element.name}"), breaking steps before click()/get_text(). Agent didn't touch core/ or weaken asserts; I fixed it with with allure.step(f"..."). Lesson: @allure.step templates get strings, not objects — only a real run exposed it.
+
+### 2026-12-21 — browser profiles (2.1)
+Agent's change (profile check moved before run_logger setup) broke pytest_unconfigure on an unknown profile: AttributeError on None hid the "Unknown profile" message. Fixed with `if run_logger is None: return`.
+Caught by: agent, running `--profile nope` from the plan I approved (my prompt required a clear error for unknown profile). Reviewed by me.
+Lesson: test the failing scenario, not only the happy path; pytest_unconfigure runs even if configure fails.
