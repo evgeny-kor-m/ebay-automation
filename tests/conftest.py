@@ -9,9 +9,16 @@ from utils.logger_setup import LoggerManager
 from utils.profile_loader import BrowserProfile, load_profile, resolve_profile_name
 
 run_logger = None
-# Where pytest_configure keeps the selected profile for the fixtures
-PROFILE_KEY = pytest.StashKey[BrowserProfile]()
 
+PROFILE_KEY = pytest.StashKey[BrowserProfile]()
+# Where pytest_configure keeps the selected profile for the fixtures
+# Typed key for the run-wide store: the selected profile lives under it.
+# A key object (not a string) can't clash with other plugins' stash entries.
+"""
+pytest --profile firefox 
+    └ pytest_configure: name="firefox" → load_profile → stash[PROFILE_KEY] 
+        └ test asks for page → page asks for browser_profile → stash[PROFILE_KEY] → firefox
+"""
 
 def pytest_addoption(parser):
     """--profile <name>: browser profile from config/profiles/<name>.yaml."""
@@ -53,6 +60,8 @@ def pytest_configure(config):
     # Resolve the profile first: an unknown name stops the run before anything starts
     name = resolve_profile_name(config.getoption("--profile"), os.getenv("PROFILE"))
     try:
+        # Put the profile into the run's stash: hooks run once, before fixtures,
+        # so this is how the value reaches the browser_profile fixture.
         config.stash[PROFILE_KEY] = load_profile(name)
     except ValueError as e:
         raise pytest.UsageError(str(e)) from e
@@ -85,6 +94,7 @@ def pytest_unconfigure(config):
 @pytest.fixture(scope="session")
 def browser_profile(request) -> BrowserProfile:
     """The profile selected in pytest_configure (--profile > PROFILE > chrome)."""
+    # Same config object as in pytest_configure: read back what it stored.
     return request.config.stash[PROFILE_KEY]
 
 
