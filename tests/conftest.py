@@ -1,4 +1,5 @@
 import os
+
 import allure
 import pytest
 
@@ -68,7 +69,6 @@ def pytest_configure(config):
 
 def pytest_unconfigure(config):
     """Hook is executed after all tests finish"""
-    global run_logger
 
     # pytest_configure stopped early (e.g. unknown profile): nothing was logged
     if run_logger is None:
@@ -90,7 +90,6 @@ def browser_profile(request) -> BrowserProfile:
 
 @pytest.fixture(scope="function")
 def page(request, browser_profile):
-    global run_logger
 
     test_name = request.node.name
 
@@ -127,7 +126,6 @@ def page(request, browser_profile):
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    global run_logger
 
     outcome = yield
     report = outcome.get_result()
