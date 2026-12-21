@@ -1,0 +1,6 @@
+# config/profiles/firefox.yaml
+engine: firefox
+channel: null         # Playwright's bundled Firefox build
+headless: true
+viewport: {width: 1920, height: 1080}
+remote: null          # or the address of a Selenium Grid

@@ -1,11 +1,24 @@
-import pytest
-import allure
 import os
+import allure
+import pytest
+
 from driver.driver_factory import DriverFactory
 from utils.config_reader import ConfigReader
 from utils.logger_setup import LoggerManager
+from utils.profile_loader import BrowserProfile, load_profile, resolve_profile_name
 
 run_logger = None
+# Where pytest_configure keeps the selected profile for the fixtures
+PROFILE_KEY = pytest.StashKey[BrowserProfile]()
+
+
+def pytest_addoption(parser):
+    """--profile <name>: browser profile from config/profiles/<name>.yaml."""
+    parser.addoption(
+        "--profile",
+        default=None,
+        help="Browser profile (config/profiles/<name>.yaml); else env PROFILE, else chrome",
+    )
 
 
 def init_test_folders():
@@ -36,12 +49,20 @@ def pytest_configure(config):
     """Hook is executed before all tests start"""
     global run_logger
 
+    # Resolve the profile first: an unknown name stops the run before anything starts
+    name = resolve_profile_name(config.getoption("--profile"), os.getenv("PROFILE"))
+    try:
+        config.stash[PROFILE_KEY] = load_profile(name)
+    except ValueError as e:
+        raise pytest.UsageError(str(e)) from e
+
     init_test_folders()
     run_logger = LoggerManager.setup_main_logger()
 
     run_logger.info("=" * 50)
     run_logger.info("PYTEST: All tests execution started")
     run_logger.info(f"ENVIRONMENT: {ConfigReader.get_value('Environment', 'Testing')}")
+    run_logger.info(f"PROFILE: {name}")
     run_logger.info("=" * 50)
 
 
@@ -49,31 +70,41 @@ def pytest_unconfigure(config):
     """Hook is executed after all tests finish"""
     global run_logger
 
+    # pytest_configure stopped early (e.g. unknown profile): nothing was logged
+    if run_logger is None:
+        return
+
     try:
         run_logger.info("=" * 50)
         run_logger.info("PYTEST: All test execution finished")
         run_logger.info("=" * 50)
     except ValueError:
         run_logger.warning("log file already closed by pytest")
-        pass
+
+
+@pytest.fixture(scope="session")
+def browser_profile(request) -> BrowserProfile:
+    """The profile selected in pytest_configure (--profile > PROFILE > chrome)."""
+    return request.config.stash[PROFILE_KEY]
 
 
 @pytest.fixture(scope="function")
-def page(request):
+def page(request, browser_profile):
     global run_logger
 
     test_name = request.node.name
-    browser_name = ConfigReader.get_browser()
-    headless = ConfigReader.get_headless()
 
     # Create test logger
     test_logger, log_path = LoggerManager.get_test_logger(test_name)
 
     run_logger.info(f"--- RUN TEST: {test_name} ---")
-    test_logger.info(f"Init browser: {browser_name} (Headless: {headless})")
+    test_logger.info(
+        f"Init browser: profile={browser_profile.name} engine={browser_profile.engine} "
+        f"channel={browser_profile.channel} (Headless: {browser_profile.headless})"
+    )
 
-    # Create browser page
-    driver_page, playwright = DriverFactory.create_driver(browser_name, headless)
+    # Create browser page from the profile
+    driver_page, playwright = DriverFactory.create_driver(browser_profile)
 
     # ATTACH LOGGER TO PAGE
     driver_page.logger = test_logger

@@ -78,14 +78,6 @@ class ConfigReader:
         return ConfigReader.get_value("Paths.BaseDir", "reports")
 
     @staticmethod
-    def get_browser():
-        return ConfigReader.get_value("BrowserSettings.DefaultBrowser", "chrome")
-
-    @staticmethod
-    def get_headless():
-        return ConfigReader.get_value("BrowserSettings.Headless", True)
-
-    @staticmethod
     def get_ebay_username():
         return os.getenv("EBAY_USERNAME", "")
 

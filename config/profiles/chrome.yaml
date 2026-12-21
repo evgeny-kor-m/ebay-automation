@@ -1,0 +1,6 @@
+# config/profiles/chrome.yaml
+engine: chromium
+channel: chrome       # the real Google Chrome, not bare-bones Chromium
+headless: true
+viewport: {width: 1920, height: 1080}
+remote: null          # or the address of a Selenium Grid

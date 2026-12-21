@@ -6,7 +6,7 @@ An E2E framework for eBay built with Playwright and pytest (Python 3.12). It cov
 Refactoring in progress. The Architecture section describes the TARGET structure.
 Many modules in `core/`, `flows/`, `tests/` are still empty stubs.
 Before referring to a file or function, verify it exists and is implemented.
-`--profile` is not implemented yet: the browser is still taken from `config/appsettings.json`.
+Browser comes from `config/profiles/<name>.yaml`: `--profile <name>` > env `PROFILE` > `chrome`.
 
 ## Decisions
 Architectural decisions are in `docs/DECISIONS.md`. Follow them; do not re-decide.
@@ -17,7 +17,7 @@ reports via `make report`.
 ## Commands
 - Unit tests: `pytest tests/unit -q` (or `make unit`)
 - Integration tests (real headless Chromium, no network): `pytest tests/integration -q` (or `make integration`)
-- E2E tests: `pytest tests/e2e --profile chrome` (planned, `--profile` not implemented yet)
+- E2E tests: `pytest tests/e2e --profile chrome` (profiles: chrome, firefox, edge)
 - Parallel execution: `pytest tests/e2e -n 4 --profile chrome` (planned)
 - Import validation: `pytest --collect-only -q`
 - Allure report of the last run: `make report` / `make report-all`
