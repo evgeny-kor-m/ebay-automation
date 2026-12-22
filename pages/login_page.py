@@ -1,7 +1,8 @@
 import logging
-from core.base_page import BasePage
+
 from playwright.sync_api import Page
 
+from core.base_page import BasePage
 
 LOGIN_URL = "https://signin.ebay.com/signin/"
 
