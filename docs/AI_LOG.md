@@ -41,3 +41,7 @@ Lesson: test the failing scenario, not only the happy path; pytest_unconfigure r
 ### 2026-12-22 — browser fixtures (2.2)
 Second review of the agent prompt (separate Claude chat) found a gap: a test using only `page` would have had no log. Fixed before coding: `page` depends on `logger`.
 Lesson: review the plan, not only the code.
+
+### 2026-12-22 — run_id and report paths (2.3)
+Agent rewrote `logger_setup.py` and `Makefile` as whole files, against the rule in CLAUDE.md, and reported it itself. I checked `git diff`: only the intended lines changed.
+Lesson: a rule in CLAUDE.md is not a guarantee; check the diff.

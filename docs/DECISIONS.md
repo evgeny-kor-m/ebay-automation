@@ -59,3 +59,6 @@ Instant is_visible check with no wait — saves time when an element is legitima
 
 ### D15. Browser per process, context per test
 One Playwright and one browser per pytest process (session scope): launching is slow, and sync Playwright allows only one instance per process. Isolation comes from a new BrowserContext per test (cookies, storage, cart). With `-n 4` each xdist worker has its own browser. `page` depends on `logger`, so every browser test has a log even if it does not ask for one.
+
+### D16. One folder per run
+Every run writes to `reports/<run_id>/<profile>/`, so runs and browsers never overwrite or mix results. Only the xdist controller creates `RUN_ID` and puts it into the environment; workers inherit it. CI can set `RUN_ID` itself to collect all profiles in one folder. `make unit` / `make integration` use the fixed `RUN_ID=DEV`, so `make report` opens the last real run.
