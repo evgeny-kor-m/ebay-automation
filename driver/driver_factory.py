@@ -1,14 +1,16 @@
-from playwright.sync_api import Page, Playwright, sync_playwright
+from playwright.sync_api import Browser, Playwright
 
+from utils.config_reader import ConfigReader
 from utils.profile_loader import BrowserProfile
 
 
 class DriverFactory:
     @staticmethod
-    def create_driver(profile: BrowserProfile) -> tuple[Page, Playwright]:
-        """Launch the browser described by `profile` and open a page.
+    def create_browser(playwright: Playwright, profile: BrowserProfile) -> Browser:
+        """Launch the browser described by `profile` on the given Playwright instance.
 
-        Returns: (page, playwright) tuple for proper cleanup.
+        Only the launch: contexts/pages are created by fixtures, Playwright is
+        owned (started/stopped) by the caller.
         A missing branded browser (channel chrome/msedge) raises Playwright's
         error as is: no silent fallback to bundled Chromium.
         """
@@ -18,19 +20,11 @@ class DriverFactory:
                 f"Profile '{profile.name}': remote={profile.remote!r} is not supported yet"
             )
 
-        playwright = sync_playwright().start()
-        try:
-            # engine is validated by load_profile: "chromium" or "firefox"
-            browser_type = getattr(playwright, profile.engine)
-            browser = browser_type.launch(
-                headless=profile.headless, channel=profile.channel
-            )
-        except BaseException:
-            # Don't leak the Playwright driver process when launch fails
-            playwright.stop()
-            raise
-
-        context = browser.new_context(viewport=profile.viewport)
-        page = context.new_page()
-
-        return page, playwright
+        # engine is validated by load_profile: "chromium" or "firefox"
+        browser_type = getattr(playwright, profile.engine)
+        return browser_type.launch(
+            headless=profile.headless,
+            channel=profile.channel,
+            # ms between actions, for watching a headed run; 0 = full speed
+            slow_mo=ConfigReader.get_value("BrowserSettings.SlowMo", 0),
+        )

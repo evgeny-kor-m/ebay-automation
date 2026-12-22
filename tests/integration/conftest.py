@@ -7,7 +7,6 @@ import logging
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import sync_playwright
 
 from core.smart_locator import SmartLocator
 
@@ -17,12 +16,14 @@ SMART_LOCATOR_TIMEOUT_MS = 500
 
 # Module scope: one Chromium launch per test file (launch is the slow part);
 # isolation between tests is provided by a fresh context in html_page.
+# Overrides the profile-based `browser` from tests/conftest.py: always headless
+# Chromium here. Uses the shared playwright_driver, because a second
+# sync_playwright() in the same process fails.
 @pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        yield browser
-        browser.close()
+def browser(playwright_driver):
+    browser = playwright_driver.chromium.launch(headless=True)
+    yield browser
+    browser.close()
 
 
 @pytest.fixture

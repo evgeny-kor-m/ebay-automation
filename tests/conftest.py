@@ -2,6 +2,7 @@ import os
 
 import allure
 import pytest
+from playwright.sync_api import sync_playwright
 
 from driver.driver_factory import DriverFactory
 from utils.config_reader import ConfigReader
@@ -97,33 +98,55 @@ def browser_profile(request) -> BrowserProfile:
     return request.config.stash[PROFILE_KEY]
 
 
+@pytest.fixture(scope="session")
+def playwright_driver():
+    """The only sync_playwright() in the process: a second one in the same process fails."""
+    pw = sync_playwright().start()
+    yield pw
+    pw.stop()
+
+
+@pytest.fixture(scope="session")
+def browser(playwright_driver, browser_profile):
+    """One browser per run (per xdist worker), launched from the profile."""
+    browser = DriverFactory.create_browser(playwright_driver, browser_profile)
+    yield browser
+    browser.close()
+
+
 @pytest.fixture(scope="function")
-def page(request, browser_profile):
+def context(browser, browser_profile):
+    """Fresh context per test: no cookies/storage leak between tests."""
+    context = browser.new_context(viewport=browser_profile.viewport)
+    context.set_default_timeout(ConfigReader.get_value("Timeouts.DefaultTimeout"))
+    context.set_default_navigation_timeout(
+        ConfigReader.get_value("Timeouts.NavigationTimeout")
+    )
+    yield context
+    context.close()
 
+
+@pytest.fixture(scope="function")
+def logger(request, browser_profile):
+    """Per-test file logger; propagates to run.log. Attached to Allure after the test."""
     test_name = request.node.name
-
-    # Create test logger
     test_logger, log_path = LoggerManager.get_test_logger(test_name)
 
-    run_logger.info(f"--- RUN TEST: {test_name} ---")
+    test_logger.info(f"--- RUN TEST: {test_name} ---")
     test_logger.info(
-        f"Init browser: profile={browser_profile.name} engine={browser_profile.engine} "
+        f"Profile: {browser_profile.name} engine={browser_profile.engine} "
         f"channel={browser_profile.channel} (Headless: {browser_profile.headless})"
     )
 
-    # Create browser page from the profile
-    driver_page, playwright = DriverFactory.create_driver(browser_profile)
+    yield test_logger
 
-    # ATTACH LOGGER TO PAGE
-    driver_page.logger = test_logger
+    test_logger.info(f"--- END TEST: {test_name} ---")
 
-    yield driver_page
+    # Close the file handler first, so the attached log is complete and the file is released
+    for handler in list(test_logger.handlers):
+        test_logger.removeHandler(handler)
+        handler.close()
 
-    run_logger.info(f"--- END TEST: {test_name} ---")
-    driver_page.context.browser.close()
-    playwright.stop()
-
-    # Attach log to Allure
     if os.path.exists(log_path):
         with open(log_path, "rb") as f:
             allure.attach(
@@ -131,6 +154,17 @@ def page(request, browser_profile):
                 name=f"Logs-{test_name}",
                 attachment_type=allure.attachment_type.TEXT,
             )
+
+
+@pytest.fixture(scope="function")
+def page(logger, context):
+    """New page in the test's context.
+
+    `logger` comes first on purpose: every test with `page` gets a log and
+    RUN/END TEST lines even if it doesn't ask for `logger` itself; it is also
+    torn down last, so the log includes the page/context teardown.
+    """
+    return context.new_page()
 
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
