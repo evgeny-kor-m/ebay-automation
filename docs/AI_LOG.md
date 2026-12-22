@@ -37,3 +37,7 @@ Agent's tests (5/9 failed) caught a core bug: allure-python stringifies args bef
 Agent's change (profile check moved before run_logger setup) broke pytest_unconfigure on an unknown profile: AttributeError on None hid the "Unknown profile" message. Fixed with `if run_logger is None: return`.
 Caught by: agent, running `--profile nope` from the plan I approved (my prompt required a clear error for unknown profile). Reviewed by me.
 Lesson: test the failing scenario, not only the happy path; pytest_unconfigure runs even if configure fails.
+
+### 2026-12-22 — browser fixtures (2.2)
+Second review of the agent prompt (separate Claude chat) found a gap: a test using only `page` would have had no log. Fixed before coding: `page` depends on `logger`.
+Lesson: review the plan, not only the code.

@@ -56,3 +56,6 @@ Instant is_visible check with no wait — saves time when an element is legitima
   the cart first (Phase 3).
 - A retried action first waits for the page to load, then locates elements, so a slow
   page surfaces as a (retryable) timeout, not as ElementNotFoundError.
+
+### D15. Browser per process, context per test
+One Playwright and one browser per pytest process (session scope): launching is slow, and sync Playwright allows only one instance per process. Isolation comes from a new BrowserContext per test (cookies, storage, cart). With `-n 4` each xdist worker has its own browser. `page` depends on `logger`, so every browser test has a log even if it does not ask for one.
