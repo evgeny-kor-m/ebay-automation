@@ -22,8 +22,8 @@
             
             // Arguments passed to pytest:
             // ${file} - currently open test file
-            // --alluredir - save allure results to this folder
-            "args": ["${file}", "--alluredir=reports/allure-results"],
+            // --clean-alluredir - clear previous results (they go to reports/DEV/<profile>/allure-results, see RUN_ID below)
+            "args": ["${file}", "--clean-alluredir"],
             
             // Show output in VS Code terminal
             "console": "integratedTerminal",
@@ -34,9 +34,11 @@
             // Run pytest from project root
             "cwd": "${workspaceFolder}",
             
-            // Set PYTHONPATH so imports work correctly
+            // Set PYTHONPATH so imports work correctly;
+            // RUN_ID=DEV - debug runs go to reports/DEV/, not a new RUN_* folder
             "env": {
-                "PYTHONPATH": "${workspaceFolder}"
+                "PYTHONPATH": "${workspaceFolder}",
+                "RUN_ID": "DEV"
             }
         }
     ]

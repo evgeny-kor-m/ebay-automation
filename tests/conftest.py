@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 
 import allure
 import pytest
@@ -8,6 +9,13 @@ from driver.driver_factory import DriverFactory
 from utils.config_reader import ConfigReader
 from utils.logger_setup import LoggerManager
 from utils.profile_loader import BrowserProfile, load_profile, resolve_profile_name
+from utils.run_paths import (
+    RunPaths,
+    build_run_paths,
+    resolve_run_id,
+    run_log_name,
+    safe_file_name,
+)
 
 run_logger = None
 
@@ -18,6 +26,14 @@ run_logger = None
 #   └ pytest_configure: name="firefox" → load_profile → stash[PROFILE_KEY]
 #       └ test asks for page → page asks for browser_profile → stash[PROFILE_KEY] → firefox
 PROFILE_KEY = pytest.StashKey[BrowserProfile]()
+# Same idea for this run's folders: reports/<run_id>/<profile>/...
+PATHS_KEY = pytest.StashKey[RunPaths]()
+
+
+def _worker_id(config) -> str | None:
+    """xdist worker id ("gw0"...) on a worker; None on the controller / without -n."""
+    # Only xdist workers have config.workerinput
+    return getattr(config, "workerinput", {}).get("workerid")
 
 
 def pytest_addoption(parser):
@@ -29,35 +45,28 @@ def pytest_addoption(parser):
     )
 
 
-def init_test_folders():
-    # paths = ConfigReader.get_value("Paths", {})
-    # base_dir = paths.get("BaseDir")
-
-    # timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    # run_folder_name = f"RUN_{timestamp}"
-    # root_run_path = os.path.join(os.getcwd(), base_dir, run_folder_name)
-
-    # for key, value in paths.items():
-    #     if key in ["BaseDir", "LogFileName"]:
-    #         continue
-    #     folder_path = os.path.join(root_run_path, value)
-    #     os.makedirs(folder_path, exist_ok=True)
-
-    paths = ConfigReader.get_value("Paths", {})
-    base_dir = paths.get("BaseDir")
-
-    for key, value in paths.items():
-        if key in ["BaseDir", "LogFileName"]:
-            continue
-        folder_path = os.path.join(base_dir, value)
-        os.makedirs(folder_path, exist_ok=True)
+def _resolve_run_id(config) -> str:
+    """Controller creates run_id (or takes RUN_ID from outside); workers inherit it."""
+    worker = _worker_id(config)
+    if worker:
+        # Workers are spawned after the controller's pytest_configure and inherit its env
+        run_id = os.environ.get("RUN_ID")
+        if not run_id:
+            raise pytest.UsageError(f"xdist worker {worker}: RUN_ID is not set by the controller")
+        return run_id
+    run_id = resolve_run_id(os.environ.get("RUN_ID"), datetime.now())
+    # Export for the xdist workers (and anything else started from this process)
+    os.environ["RUN_ID"] = run_id
+    return run_id
 
 
+# tryfirst: must set allure_report_dir before allure-pytest's own pytest_configure reads it
+@pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
     """Hook is executed before all tests start"""
     global run_logger
 
-    # Resolve the profile first: an unknown name stops the run before anything starts
+    # 1. Profile first: an unknown name stops the run before any folder is created
     name = resolve_profile_name(config.getoption("--profile"), os.getenv("PROFILE"))
     try:
         # Put the profile into the run's stash: hooks run once, before fixtures,
@@ -66,13 +75,32 @@ def pytest_configure(config):
     except ValueError as e:
         raise pytest.UsageError(str(e)) from e
 
-    init_test_folders()
-    run_logger = LoggerManager.setup_main_logger()
+    # 2. Folders: reports/<run_id>/<profile>/{allure-results,logs,screenshots}
+    run_id = _resolve_run_id(config)
+    paths = build_run_paths(
+        ConfigReader.get_value("Paths.BaseDir", "reports"),
+        run_id,
+        name,
+        logs=ConfigReader.get_value("Paths.Logs", "logs"),
+        screenshots=ConfigReader.get_value("Paths.Screenshots", "screenshots"),
+        allure_results=ConfigReader.get_value("Paths.AllureResults", "allure-results"),
+    )
+    for folder in paths.all_dirs():
+        os.makedirs(folder, exist_ok=True)
+    config.stash[PATHS_KEY] = paths
+
+    # An explicit --alluredir wins; otherwise results go into this run's folder
+    if not config.option.allure_report_dir:
+        config.option.allure_report_dir = str(paths.allure_results)
+
+    # 3. Run logger: run.log, or run_<worker>.log on an xdist worker
+    run_logger = LoggerManager.setup_main_logger(paths.logs, run_log_name(_worker_id(config)))
 
     run_logger.info("=" * 50)
     run_logger.info("PYTEST: All tests execution started")
     run_logger.info(f"ENVIRONMENT: {ConfigReader.get_value('Environment', 'Testing')}")
     run_logger.info(f"PROFILE: {name}")
+    run_logger.info(f"RUN_ID: {run_id}")
     run_logger.info("=" * 50)
 
 
@@ -130,7 +158,11 @@ def context(browser, browser_profile):
 def logger(request, browser_profile):
     """Per-test file logger; propagates to run.log. Attached to Allure after the test."""
     test_name = request.node.name
-    test_logger, log_path = LoggerManager.get_test_logger(test_name)
+    # File name from the full nodeid (+ worker): unique across files and workers
+    log_name = safe_file_name(request.node.nodeid, _worker_id(request.config))
+    test_logger, log_path = LoggerManager.get_test_logger(
+        log_name, request.config.stash[PATHS_KEY].logs
+    )
 
     test_logger.info(f"--- RUN TEST: {test_name} ---")
     test_logger.info(
@@ -176,13 +208,11 @@ def pytest_runtest_makereport(item, call):
     if report.when == "call" and report.failed:
         page = item.funcargs.get("page")
         if page:
-            screenshot_dir = os.path.join(
-                ConfigReader.get_base_dir(),
-                ConfigReader.get_value("Paths.Screenshots", "screenshots"),
+            # Same naming as the test log: nodeid + worker
+            screenshot_name = safe_file_name(item.nodeid, _worker_id(item.config))
+            screenshot_path = os.path.join(
+                item.config.stash[PATHS_KEY].screenshots, f"{screenshot_name}_failed.png"
             )
-            os.makedirs(screenshot_dir, exist_ok=True)
-
-            screenshot_path = os.path.join(screenshot_dir, f"{item.name}_failed.png")
             page.screenshot(path=screenshot_path)
 
             allure.attach(

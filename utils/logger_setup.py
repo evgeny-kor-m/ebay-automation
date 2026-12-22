@@ -8,7 +8,8 @@ class LoggerManager:
     _main_logger = None
 
     @staticmethod
-    def setup_main_logger():
+    def setup_main_logger(log_dir: str | os.PathLike, file_name: str = "run.log"):
+        """Run-wide logger "app": console + <log_dir>/<file_name>. Path comes from the caller."""
 
         if LoggerManager._main_logger:
             return LoggerManager._main_logger
@@ -31,13 +32,12 @@ class LoggerManager:
             console_handler.setFormatter(formatter)
             logger.addHandler(console_handler)
 
-        # File run.log
+        # File run.log / run_<worker>.log
         if ConfigReader.get_value("Logging.FileOutput", True):
-            log_dir = os.path.join(ConfigReader.get_base_dir(), "Logs")
             os.makedirs(log_dir, exist_ok=True)
 
             file_handler = logging.FileHandler(
-                os.path.join(log_dir, "run.log"), mode="w", encoding="utf-8"
+                os.path.join(log_dir, file_name), mode="w", encoding="utf-8"
             )
             file_handler.setFormatter(formatter)
             logger.addHandler(file_handler)
@@ -46,14 +46,14 @@ class LoggerManager:
         return logger
 
     @staticmethod
-    def get_test_logger(test_name: str):
-        logger = logging.getLogger(f"app.{test_name}")
+    def get_test_logger(log_name: str, log_dir: str | os.PathLike):
+        """Per-test logger "app.<log_name>" writing to <log_dir>/<log_name>.log."""
+        logger = logging.getLogger(f"app.{log_name}")
         logger.propagate = ConfigReader.get_value("Logging.Propagate", True)
 
-        log_dir = os.path.join(ConfigReader.get_base_dir(), "Logs", "Tests")
         os.makedirs(log_dir, exist_ok=True)
 
-        log_path = os.path.join(log_dir, f"{test_name}.log")
+        log_path = os.path.join(log_dir, f"{log_name}.log")
 
         # clean old handlers
         if logger.handlers:

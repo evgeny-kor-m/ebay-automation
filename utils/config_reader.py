@@ -54,30 +54,6 @@ class ConfigReader:
         return data if data is not None else default
 
     @staticmethod
-    def get_full_path(path_key):
-
-        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        base_dir = ConfigReader.get_value("Paths.BaseDir", "reports")
-        sub_dir = ConfigReader.get_value(f"Paths.{path_key}", path_key.lower())
-
-        full_path = os.path.join(project_root, base_dir, sub_dir)
-
-        if not os.path.exists(full_path):
-            os.makedirs(full_path, exist_ok=True)
-
-        return full_path
-
-    @staticmethod
-    def get_log_file_path():
-        logs_dir = ConfigReader.get_full_path("Logs")
-        file_name = ConfigReader.get_value("Paths.LogFileName", "automation.log")
-        return os.path.join(logs_dir, file_name)
-
-    @staticmethod
-    def get_base_dir():
-        return ConfigReader.get_value("Paths.BaseDir", "reports")
-
-    @staticmethod
     def get_ebay_username():
         return os.getenv("EBAY_USERNAME", "")
 
