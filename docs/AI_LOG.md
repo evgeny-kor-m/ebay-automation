@@ -52,4 +52,4 @@ A plain stash lookup would raise KeyError in teardown of every passed test, so I
 
 ### 2026-12-23 — test discovery and report folders
 The AI suggested sending `pytest --collect-only` runs to reports/DEV. I noticed this would overwrite run.log of unit/integration runs.
-We use a separate reports/COLLECT folder instead.
+A separate reports/COLLECT folder worked, but I then simplified it: collecting tests is not a run, so it creates no folders at all.
