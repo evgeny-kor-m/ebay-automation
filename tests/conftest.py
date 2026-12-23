@@ -28,6 +28,9 @@ run_logger = None
 PROFILE_KEY = pytest.StashKey[BrowserProfile]()
 # Same idea for this run's folders: reports/<run_id>/<profile>/...
 PATHS_KEY = pytest.StashKey[RunPaths]()
+# Per-test flag set by makereport when setup/call failed; read in the context teardown.
+# Passed tests never get the key, so read it with .get(FAILED_KEY, False).
+FAILED_KEY = pytest.StashKey[bool]()
 
 
 def _worker_id(config) -> str | None:
@@ -84,6 +87,7 @@ def pytest_configure(config):
         logs=ConfigReader.get_value("Paths.Logs", "logs"),
         screenshots=ConfigReader.get_value("Paths.Screenshots", "screenshots"),
         allure_results=ConfigReader.get_value("Paths.AllureResults", "allure-results"),
+        traces=ConfigReader.get_value("Paths.Traces", "traces"),
     )
     for folder in paths.all_dirs():
         os.makedirs(folder, exist_ok=True)
@@ -143,15 +147,41 @@ def browser(playwright_driver, browser_profile):
 
 
 @pytest.fixture(scope="function")
-def context(browser, browser_profile):
-    """Fresh context per test: no cookies/storage leak between tests."""
+def context(request, browser, browser_profile):
+    """Fresh context per test: no cookies/storage leak between tests.
+
+    Tracing (BrowserSettings.Tracing) is retain-on-failure: trace.zip is kept
+    only for a failed test, a passed test's trace is dropped.
+    """
     context = browser.new_context(viewport=browser_profile.viewport)
+    tracing = ConfigReader.get_value("BrowserSettings.Tracing", False)
+    if tracing:
+        context.tracing.start(screenshots=True, snapshots=True)
     context.set_default_timeout(ConfigReader.get_value("Timeouts.DefaultTimeout"))
     context.set_default_navigation_timeout(
         ConfigReader.get_value("Timeouts.NavigationTimeout")
     )
     yield context
-    context.close()
+
+    # close() always runs, even if tracing.stop fails (that error is not swallowed)
+    try:
+        if tracing:
+            # Flag is set by makereport (setup/call) before this teardown runs
+            if request.node.stash.get(FAILED_KEY, False):
+                trace_name = safe_file_name(request.node.nodeid, _worker_id(request.config))
+                trace_path = request.config.stash[PATHS_KEY].traces / f"{trace_name}.zip"
+                context.tracing.stop(path=trace_path)
+                allure.attach.file(
+                    trace_path,
+                    name="Trace on Failure",
+                    attachment_type="application/zip",
+                    extension="zip",
+                )
+            else:
+                # No path: the trace is discarded, no file is written
+                context.tracing.stop()
+    finally:
+        context.close()
 
 
 @pytest.fixture(scope="function")
@@ -204,6 +234,10 @@ def pytest_runtest_makereport(item, call):
 
     outcome = yield
     report = outcome.get_result()
+
+    # Flag first: even if the screenshot below fails, the context teardown keeps the trace
+    if report.when in ("setup", "call") and report.failed:
+        item.stash[FAILED_KEY] = True
 
     if report.when == "call" and report.failed:
         page = item.funcargs.get("page")

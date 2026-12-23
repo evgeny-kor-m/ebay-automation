@@ -39,7 +39,7 @@ def test_resolve_run_id_creates_new_when_missing(missing):
 
 
 def test_build_run_paths_structure():
-    """reports/<run_id>/<profile>/{allure-results,logs,screenshots}; names from args."""
+    """reports/<run_id>/<profile>/{allure-results,logs,screenshots,traces}; names from args."""
     paths = build_run_paths(
         "reports",
         "RUN_20261222_090503",
@@ -47,6 +47,7 @@ def test_build_run_paths_structure():
         logs="logs",
         screenshots="screenshots",
         allure_results="allure-results",
+        traces="traces",
     )
 
     profile_dir = Path("reports/RUN_20261222_090503/firefox")
@@ -55,11 +56,13 @@ def test_build_run_paths_structure():
     assert paths.allure_results == profile_dir / "allure-results"
     assert paths.logs == profile_dir / "logs"
     assert paths.screenshots == profile_dir / "screenshots"
-    # The folders conftest creates: exactly these three.
+    assert paths.traces == profile_dir / "traces"
+    # The folders conftest creates: exactly these four.
     assert set(paths.all_dirs()) == {
         paths.allure_results,
         paths.logs,
         paths.screenshots,
+        paths.traces,
     }
 
 

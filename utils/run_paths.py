@@ -1,4 +1,4 @@
-"""run_id and report paths: reports/<run_id>/<profile>/{allure-results,logs,screenshots}.
+"""run_id and report paths: reports/<run_id>/<profile>/{allure-results,logs,screenshots,traces}.
 
 Pure functions: no os.environ reads, no folder creation. The caller (conftest)
 passes in the env values and config names and creates the folders.
@@ -23,10 +23,11 @@ class RunPaths:
     allure_results: Path
     logs: Path
     screenshots: Path
+    traces: Path  # trace.zip of failed tests only
 
     def all_dirs(self) -> tuple[Path, ...]:
         """Folders to create before the run."""
-        return (self.allure_results, self.logs, self.screenshots)
+        return (self.allure_results, self.logs, self.screenshots, self.traces)
 
 
 def make_run_id(now: datetime) -> str:
@@ -47,6 +48,7 @@ def build_run_paths(
     logs: str,
     screenshots: str,
     allure_results: str,
+    traces: str,
 ) -> RunPaths:
     """Paths for reports/<run_id>/<profile>/...; subfolder names come from config Paths."""
     profile_dir = Path(base_dir) / run_id / profile
@@ -56,6 +58,7 @@ def build_run_paths(
         allure_results=profile_dir / allure_results,
         logs=profile_dir / logs,
         screenshots=profile_dir / screenshots,
+        traces=profile_dir / traces,
     )
 
 
