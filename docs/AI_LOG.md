@@ -45,3 +45,7 @@ Lesson: review the plan, not only the code.
 ### 2026-12-22 — run_id and report paths (2.3)
 Agent rewrote `logger_setup.py` and `Makefile` as whole files, against the rule in CLAUDE.md, and reported it itself. I checked `git diff`: only the intended lines changed.
 Lesson: a rule in CLAUDE.md is not a guarantee; check the diff.
+
+### 2026-12-23 — 2.4 trace on failure
+The agent's plan set the failure flag only for failed tests but did not say how it would be read.
+A plain stash lookup would raise KeyError in teardown of every passed test, so I asked for .get(KEY, False) before approving.
