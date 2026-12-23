@@ -57,7 +57,12 @@ def _resolve_run_id(config) -> str:
         if not run_id:
             raise pytest.UsageError(f"xdist worker {worker}: RUN_ID is not set by the controller")
         return run_id
-    run_id = resolve_run_id(os.environ.get("RUN_ID"), datetime.now())
+    existing = os.environ.get("RUN_ID")
+    if not existing and config.option.collectonly:
+        # --collect-only (e.g. VS Code test discovery on save) must not create an empty
+        # RUN_* that make report would pick as "last run". Not DEV: that is make unit/integration.
+        existing = "COLLECT"
+    run_id = resolve_run_id(existing, datetime.now())
     # Export for the xdist workers (and anything else started from this process)
     os.environ["RUN_ID"] = run_id
     return run_id
