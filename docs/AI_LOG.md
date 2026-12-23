@@ -49,3 +49,7 @@ Lesson: a rule in CLAUDE.md is not a guarantee; check the diff.
 ### 2026-12-23 — 2.4 trace on failure
 The agent's plan set the failure flag only for failed tests but did not say how it would be read.
 A plain stash lookup would raise KeyError in teardown of every passed test, so I asked for .get(KEY, False) before approving.
+
+### 2026-12-23 — test discovery and report folders
+The AI suggested sending `pytest --collect-only` runs to reports/DEV. I noticed this would overwrite run.log of unit/integration runs.
+We use a separate reports/COLLECT folder instead.
