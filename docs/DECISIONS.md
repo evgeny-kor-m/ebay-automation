@@ -62,4 +62,4 @@ One Playwright and one browser per pytest process (session scope): launching is 
 
 ### D16. One folder per run
 Every run writes to `reports/<run_id>/<profile>/`, so runs and browsers never overwrite or mix results. Only the xdist controller creates `RUN_ID` and puts it into the environment; workers inherit it. CI can set `RUN_ID` itself to collect all profiles in one folder. `make unit` / `make integration` use the fixed `RUN_ID=DEV`, so `make report` opens the last real run.
-"`pytest --collect-only` (VS Code test discovery) is not a run: it creates no folders or logs."
+`pytest --collect-only` (VS Code test discovery) is not a run: it creates no folders or logs."
